@@ -110,14 +110,12 @@ catOptions :: [String] -> (Maybe FilePath, Bool)
 catOptions args = (listToMaybe (delete "-n" args), "-n" `elem` args)
 
 addLineNumbers :: String -> String
-addLineNumbers str = unlines (let lines_xs = lines str in (zipWith (\num line -> "\t" ++ show num ++ "\t" ++ line) [1..] lines_xs))
+addLineNumbers str = unlines (let lines_xs = lines str in zipWith (\num line -> "\t" ++ show num ++ "\t" ++ line) ([1..]::[Integer]) lines_xs)
 
 mainCat :: IO ()
 mainCat = do
   (filePath, isLineNumbers) <- catOptions <$> getArgs
-  text <- case filePath of
-    Just path -> readFile path
-    Nothing   -> getContents
+  text <- maybe getContents readFile filePath
   if isLineNumbers
      then putStr (addLineNumbers text)
      else putStr text
