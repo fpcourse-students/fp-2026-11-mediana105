@@ -25,7 +25,7 @@ readerExample :: (Int, Int)
 readerExample = runReader (Reader (+ 1) >>= \x -> Reader (\env -> (x, env))) 4
 
 predictedReader :: (Int, Int)
-predictedReader = todo "predictedReader"
+predictedReader = (5, 4)
 
 -- б) Как получается итоговый журнал? Предскажите значение writerExample
 -- и запишите число и строку в predictedWriter.
@@ -34,7 +34,7 @@ writerExample :: (Int, String)
 writerExample = runWriter (Writer (3, "a") >>= \x -> Writer (x + 1, show x))
 
 predictedWriter :: (Int, String)
-predictedWriter = todo "predictedWriter"
+predictedWriter = (4, "a3")
 
 -- в) После runState можно написать программу на встроенном языке
 -- с одной изменяемой ячейкой памяти.
@@ -51,7 +51,7 @@ stateExample = runState do
 -- Напишите её в stateByHand без использования Control.SimpleMonad.
 
 stateByHand :: Int -> (Int, Int)
-stateByHand = todo "stateByHand"
+stateByHand n = (n, 2 * (n + 1))
 
 
 -- 1.2. Свободные переменные через Reader.
@@ -70,9 +70,11 @@ freeVarsReader lam = runReader (go lam) Set.empty
   where
     go :: Ord b => Lam b -> Reader (Set b) (Set b)
     go = \case
-      Var _ -> todo "freeVarsReader.Var"
+      Var name -> do
+        bounded <- ask
+        if Set.member name bounded then pure Set.empty else pure (Set.singleton name)
       App l r -> (<>) <$> go l <*> go r
-      Lam _ _ -> todo "freeVarsReader.Lam"
+      Lam name m -> local (Set.insert name) (go m)
 
 
 -- 1.3. Свободные переменные через Writer.
@@ -83,7 +85,13 @@ freeVarsReader lam = runReader (go lam) Set.empty
 -- Решите задачу без функции writer.
 
 freeVarsWriter :: Ord a => Lam a -> Set a
-freeVarsWriter = todo "freeVarsWriter"
+freeVarsWriter lam = execWriter (go lam)
+  where
+    go :: Ord b => Lam b -> Writer (Set b) ()
+    go = \case
+      Var name -> tell (Set.singleton name)
+      App l r -> (<>) <$> go l <*> go r
+      Lam name m -> censor (Set.delete name) (go m)
 
 
 -- 1.4. Утилита cat.
@@ -101,5 +109,15 @@ freeVarsWriter = todo "freeVarsWriter"
 catOptions :: [String] -> (Maybe FilePath, Bool)
 catOptions args = (listToMaybe (delete "-n" args), "-n" `elem` args)
 
+addLineNumbers :: String -> String
+addLineNumbers str = unlines (let lines_xs = lines str in (zipWith (\num line -> "\t" ++ show num ++ "\t" ++ line) [1..] lines_xs))
+
 mainCat :: IO ()
-mainCat = todo "mainCat"
+mainCat = do
+  (filePath, isLineNumbers) <- catOptions <$> getArgs
+  text <- case filePath of
+    Just path -> readFile path
+    Nothing   -> getContents
+  if isLineNumbers
+     then putStr (addLineNumbers text)
+     else putStr text
